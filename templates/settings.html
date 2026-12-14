@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Settings · InvoiceFlow{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<p class="muted">These details are printed on every invoice. Claude can also set them for you.</p>
+{% if saved %}<div class="flash">Saved.</div>{% endif %}
+
+<form method="post" class="card grid" style="margin-bottom: 22px;">
+  <div class="grid g2">
+    <div><label>Business name</label><input name="business_name" value="{{ profile.business_name or '' }}"></div>
+    <div><label>Email</label><input name="email" type="email" value="{{ profile.email or '' }}"></div>
+  </div>
+  <div><label>Address</label><textarea name="address" rows="2">{{ profile.address or '' }}</textarea></div>
+  <div><label>How clients should pay you</label><textarea name="payment_details" rows="3">{{ profile.payment_details or '' }}</textarea></div>
+  <div><button class="btn primary">Save</button></div>
+</form>
+
+<div class="card">
+  <h2>Claude connector</h2>
+  <p class="muted">In Claude: Settings → Connectors → Add custom connector, then paste:</p>
+  <div class="copy-box">
+    <input id="mcp-url" value="{{ mcp_url }}" readonly>
+    <button class="btn" onclick="copyText('mcp-url', this)">Copy</button>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<section style="padding: 28px 0 36px; max-width: 760px;">
+  <span class="badge claude">Runs on your own Claude</span>
+  <h1 style="font-size: 40px; margin-top: 14px; line-height: 1.15;">Tell Claude who to bill.<br>InvoiceFlow does the rest.</h1>
+  <p class="muted" style="font-size: 17px;">Freelancers lose hours every month writing invoices and chasing payments.
+    With InvoiceFlow you just tell Claude: <em>"Invoice Acme for 12 hours of design at $80."</em>
+    Claude writes the invoice, InvoiceFlow saves it, gives your client a live link, and tracks whether it's been opened and paid.</p>
+  <div class="row" style="margin-top: 20px;">
+    <a class="btn primary" href="/login">Open the app</a>
+    <a class="btn" href="#connect">Connect to Claude</a>
+  </div>
+</section>
+
+<div class="grid g3" style="margin-bottom: 28px;">
+  <div class="card"><h2>1 · Ask Claude</h2><p class="muted" style="margin:0">Describe the work in plain words. Claude works out line items, tax and a friendly note, then sends it here.</p></div>
+  <div class="card"><h2>2 · Review &amp; edit</h2><p class="muted" style="margin:0">The invoice appears in your dashboard instantly. Fix a price or a word, then mark it as sent.</p></div>
+  <div class="card"><h2>3 · Share &amp; get paid</h2><p class="muted" style="margin:0">Your client opens a live invoice link. You see when they viewed it, what's overdue and what's paid.</p></div>
+</div>
+
+<div class="card" id="connect">
+  <h2>Connect InvoiceFlow to Claude (1 minute)</h2>
+  <ol style="padding-left: 20px; margin: 0 0 16px;">
+    <li>In Claude, open <b>Settings → Connectors</b> and click <b>Add custom connector</b>.</li>
+    <li>Name it <b>InvoiceFlow</b> and paste this URL:</li>
+  </ol>
+  <div class="copy-box" style="margin-bottom: 16px;">
+    <input id="mcp-url" value="{{ mcp_url }}" readonly>
+    <button class="btn" onclick="copyText('mcp-url', this)">Copy</button>
+  </div>
+  <ol start="3" style="padding-left: 20px; margin: 0 0 16px;">
+    <li>Click <b>Add</b>. In a new chat, make sure InvoiceFlow is switched on in the tools menu.</li>
+    <li>Try: <em>"Invoice Acme Corp (billing@acme.com) for 12 hours of UI design at $80/hr and $200 for hosting setup, 18% tax, due in 15 days."</em></li>
+  </ol>
+  <p class="muted" style="margin: 0;">Demo login for the dashboard: <code>{{ demo_user }}</code> / <code>{{ demo_pass }}</code></p>
+</div>
+
+<p class="muted" style="margin-top: 28px; font-size: 13px;">InvoiceFlow has no AI inside it. All the thinking happens in your own Claude plan; InvoiceFlow stores, edits and hosts your invoices.</p>
+{% endblock %}

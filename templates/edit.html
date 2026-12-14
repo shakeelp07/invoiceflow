@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{{ inv.number }} · InvoiceFlow{% endblock %}
+{% block content %}
+<div class="row between" style="margin-bottom: 18px;">
+  <div>
+    <a href="/dashboard" class="muted">← All invoices</a>
+    <h1 style="margin-top: 6px;">{{ inv.number }}
+      <span class="badge {{ inv.display_status }}" style="vertical-align: middle;">{{ inv.display_status }}</span>
+      <span class="badge {{ inv.source }}" style="vertical-align: middle;">{{ 'from Claude' if inv.source == 'claude' else 'manual' }}</span>
+    </h1>
+    <div class="muted">Client views: {{ inv.view_count }}{% if inv.viewed_at %} · last opened {{ inv.viewed_at.replace('T', ' ') }} UTC{% endif %}</div>
+  </div>
+  <a class="btn" href="/i/{{ inv.public_id }}" target="_blank">Preview client view ↗</a>
+</div>
+
+{% if saved %}<div class="flash">Saved.</div>{% endif %}
+
+<div class="card" style="margin-bottom: 18px;">
+  <label>Public link: send this to your client</label>
+  <div class="copy-box">
+    <input id="public-url" value="{{ inv.public_url }}" readonly>
+    <button class="btn" type="button" onclick="copyText('public-url', this)">Copy</button>
+  </div>
+</div>
+
+<form method="post" id="inv-form">
+  <div class="card grid" style="margin-bottom: 18px;">
+    <h2 style="margin: 0;">Bill to</h2>
+    <div class="grid g2">
+      <div><label>Client name</label><input name="client_name" value="{{ inv.client_name }}" required></div>
+      <div><label>Client email</label><input name="client_email" type="email" value="{{ inv.client_email }}"></div>
+    </div>
+    <div><label>Client address</label><textarea name="client_address" rows="2">{{ inv.client_address }}</textarea></div>
+  </div>
+
+  <div class="card" style="margin-bottom: 18px;">
+    <h2>Line items</h2>
+    <table id="items">
+      <thead><tr><th style="width: 55%">Description</th><th style="width: 12%">Qty</th><th style="width: 16%">Unit price</th><th class="num">Amount</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <button type="button" class="btn small" style="margin-top: 10px;" onclick="addRow()">+ Add line</button>
+
+    <div class="grid g4" style="margin-top: 22px; align-items: end;">
+      <div><label>Currency</label>
+        <select name="currency" id="currency">
+          {% for c in currencies %}<option {{ 'selected' if c == inv.currency }}>{{ c }}</option>{% endfor %}
+          {% if inv.currency not in currencies %}<option selected>{{ inv.currency }}</option>{% endif %}
+        </select></div>
+      <div><label>Tax rate (%)</label><input name="tax_rate" id="tax_rate" type="number" step="0.01" min="0" value="{{ inv.tax_rate }}"></div>
+      <div></div>
+      <div class="num">
+        <div class="muted">Subtotal <b id="t-sub" style="color: var(--ink)"></b></div>
+        <div class="muted">Tax <b id="t-tax" style="color: var(--ink)"></b></div>
+        <div style="font-size: 20px; font-weight: 700;">Total <span id="t-total"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card grid" style="margin-bottom: 18px;">
+    <div class="grid g3">
+      <div><label>Issue date</label><input name="issue_date" type="date" value="{{ inv.issue_date }}"></div>
+      <div><label>Due date</label><input name="due_date" type="date" value="{{ inv.due_date }}"></div>
+      <div><label>Status</label>
+        <select name="status">{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == inv.status }}>{{ s | capitalize }}</option>{% endfor %}</select></div>
+    </div>
+    <div><label>Notes shown to client</label><textarea name="notes" rows="3">{{ inv.notes }}</textarea></div>
+  </div>
+
+  <div class="row between">
+    <button class="btn primary" type="submit">Save changes</button>
+    <button class="btn danger" type="submit" form="delete-form">Delete invoice</button>
+  </div>
+</form>
+<form id="delete-form" method="post" action="/invoices/{{ inv.number }}/delete"
+      onsubmit="return confirm('Delete {{ inv.number }}? This cannot be undone.')"></form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const items = {{ inv['items'] | tojson }};
+  const tbody = document.querySelector("#items tbody");
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const fmt = n => document.getElementById("currency").value + " " + n.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+  function addRow(it = {description: "", quantity: 1, unit_price: 0}) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input name="item_description" value="${esc(it.description)}" placeholder="What did you deliver?"></td>
+      <td><input name="item_quantity" type="number" step="0.01" min="0" value="${it.quantity}"></td>
+      <td><input name="item_unit_price" type="number" step="0.01" min="0" value="${it.unit_price}"></td>
+      <td class="num amount"></td>
+      <td class="num"><button type="button" class="btn small danger" title="Remove">✕</button></td>`;
+    tr.querySelector("button").onclick = () => { tr.remove(); recalc(); };
+    tbody.appendChild(tr); recalc();
+  }
+
+  function recalc() {
+    let sub = 0;
+    tbody.querySelectorAll("tr").forEach(tr => {
+      const q = parseFloat(tr.querySelector("[name=item_quantity]").value) || 0;
+      const p = parseFloat(tr.querySelector("[name=item_unit_price]").value) || 0;
+      tr.querySelector(".amount").textContent = fmt(q * p); sub += q * p;
+    });
+    const tax = sub * (parseFloat(document.getElementById("tax_rate").value) || 0) / 100;
+    document.getElementById("t-sub").textContent = fmt(sub);
+    document.getElementById("t-tax").textContent = fmt(tax);
+    document.getElementById("t-total").textContent = fmt(sub + tax);
+  }
+
+  items.forEach(addRow);
+  document.getElementById("inv-form").addEventListener("input", recalc);
+</script>
+{% endblock %}

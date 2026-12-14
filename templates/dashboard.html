@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Invoices · InvoiceFlow{% endblock %}
+{% block content %}
+<div class="row between" style="margin-bottom: 22px;">
+  <div>
+    <h1>Invoices</h1>
+    <div class="muted">New invoices from Claude show up here automatically.</div>
+  </div>
+  <form method="post" action="/invoices/new"><button class="btn primary">+ New invoice</button></form>
+</div>
+
+<div class="grid g4" style="margin-bottom: 22px;">
+  <div class="card"><div class="muted">Invoices</div><div style="font-size: 26px; font-weight: 700;">{{ stats.invoice_count }}</div></div>
+  <div class="card"><div class="muted">Outstanding</div><div style="font-size: 26px; font-weight: 700;">{{ stats.outstanding | money }}</div></div>
+  <div class="card"><div class="muted">Overdue</div><div style="font-size: 26px; font-weight: 700; color: {{ 'var(--red)' if stats.overdue else 'inherit' }};">{{ stats.overdue | money }}</div></div>
+  <div class="card"><div class="muted">Paid</div><div style="font-size: 26px; font-weight: 700; color: var(--green);">{{ stats.paid | money }}</div></div>
+</div>
+
+<div class="row" style="margin-bottom: 12px;">
+  {% for s in [None, 'draft', 'sent', 'overdue', 'paid'] %}
+    <a class="btn small" href="/dashboard{{ '?status=' ~ s if s else '' }}"
+       style="{{ 'border-color: var(--accent); color: var(--accent);' if status == s else '' }}">{{ (s or 'all') | capitalize }}</a>
+  {% endfor %}
+</div>
+
+<div class="card" style="padding: 0; overflow-x: auto;">
+  {% if invoices %}
+  <table>
+    <thead><tr><th>Number</th><th>Client</th><th>Issued</th><th>Due</th><th>Status</th><th>Source</th><th>Views</th><th class="num">Total</th><th></th></tr></thead>
+    <tbody>
+    {% for inv in invoices %}
+      <tr>
+        <td><a href="/invoices/{{ inv.number }}"><b>{{ inv.number }}</b></a></td>
+        <td>{{ inv.client_name }}</td>
+        <td class="muted">{{ inv.issue_date }}</td>
+        <td class="muted">{{ inv.due_date }}</td>
+        <td><span class="badge {{ inv.display_status }}">{{ inv.display_status }}</span></td>
+        <td><span class="badge {{ inv.source }}">{{ inv.source }}</span></td>
+        <td class="muted">{{ inv.view_count }}</td>
+        <td class="num"><b>{{ inv.total | money(inv.currency) }}</b></td>
+        <td class="num"><a class="btn small" href="/invoices/{{ inv.number }}">Edit</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div style="padding: 40px; text-align: center;">
+    <h2>No invoices yet</h2>
+    <p class="muted">Connect Claude with <code>{{ mcp_url }}</code> and ask it to invoice a client,<br>or create one by hand.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Live refresh: reload when Claude creates or edits an invoice.
+  let stamp = null;
+  setInterval(async () => {
+    try {
+      const r = await fetch("/api/last-change"); if (!r.ok) return;
+      const { stamp: s } = await r.json();
+      if (stamp !== null && s !== stamp) location.reload();
+      stamp = s;
+    } catch (e) {}
+  }, 2500);
+</script>
+{% endblock %}
